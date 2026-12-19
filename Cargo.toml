@@ -1,0 +1,31 @@
+[package]
+name = "windows-game-ai-agent"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Local, approval-first AI game and desktop agent with a Rust backend and web UI"
+license = "MIT"
+
+[dependencies]
+anyhow = "1.0"
+axum = { version = "0.7", features = ["json"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "5.0"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1.0", features = ["v4"] }
+
+# Desktop capture and input are enabled on Windows and macOS. The non-desktop
+# build remains useful for developing the web UI and returns explicit errors.
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+enigo = "=0.2.1"
+screenshots = "=0.6.0"
+
+[profile.release]
+strip = true
+lto = "thin"
