@@ -6,6 +6,7 @@ mod orchestrator;
 mod platform;
 mod state;
 mod store;
+mod updater;
 
 use std::{
     net::{IpAddr, SocketAddr},
@@ -91,12 +92,15 @@ async fn health(State(_state): State<Arc<AppState>>) -> Json<Value> {
 async fn state_handler(State(state): State<Arc<AppState>>) -> ApiResult<Json<StateResponse>> {
     let snapshot = state.store.snapshot()?;
     let run = state.run_snapshot()?;
+    let mut update = state.update_snapshot()?;
+    update.enabled = snapshot.config.auto_update;
     Ok(Json(StateResponse {
         config: ConfigView::from(&snapshot.config),
         run,
         memories: snapshot.memories,
         events: snapshot.events,
         platform: AppState::platform_name().to_string(),
+        update,
     }))
 }
 
@@ -128,6 +132,11 @@ async fn config_update(
         .update_config(update)
         .map_err(|error| ApiError::bad_request(error.to_string()))?;
     Ok(Json(config))
+}
+
+async fn update_check(State(state): State<Arc<AppState>>) -> ApiResult<Json<model::UpdateStatus>> {
+    updater::request_check(state.clone());
+    Ok(Json(state.update_snapshot()?))
 }
 
 async fn test_ai(State(state): State<Arc<AppState>>) -> ApiResult<Json<Value>> {
@@ -272,6 +281,7 @@ async fn main() -> Result<()> {
         .route("/api/screen", get(screen_handler))
         .route("/api/config", get(config_get).post(config_update))
         .route("/api/ai/test", get(test_ai))
+        .route("/api/update/check", axum::routing::post(update_check))
         .route("/api/agent/start", axum::routing::post(start_agent))
         .route("/api/agent/pause", axum::routing::post(pause_agent))
         .route("/api/agent/stop", axum::routing::post(stop_agent))
@@ -280,12 +290,13 @@ async fn main() -> Result<()> {
         .route("/api/memories", axum::routing::post(create_memory))
         .route("/api/memories/:key", delete(delete_memory))
         .fallback(not_found)
-        .with_state(state);
+        .with_state(state.clone());
     let address = bind_address()?;
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .with_context(|| format!("не удалось открыть {address}"))?;
     tracing::info!(%address, "windows-game-ai-agent is running");
+    updater::spawn_background(state);
     axum::serve(listener, app)
         .await
         .context("HTTP server failed")?;

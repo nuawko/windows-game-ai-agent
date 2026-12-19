@@ -171,6 +171,14 @@ textarea.text-input { resize: vertical; line-height: 1.45; }
 .info-list p { margin: 0; color: var(--muted); font-size: 11px; }
 .info-note { padding-top: 15px; color: var(--faint); border-top: 1px solid var(--line); font-size: 10px; }
 code { color: #b9e8dc; font: 10px ui-monospace, monospace; }
+.update-panel { margin-top: 18px; }
+.update-versions { display: flex; flex-wrap: wrap; gap: 10px 24px; color: var(--muted); font-size: 11px; }
+.update-versions code { overflow-wrap: anywhere; }
+.status-update-checking, .status-update-downloading, .status-update-restarting { color: var(--blue); border-color: #354f70; background: #16253a; }
+.status-update-available { color: var(--accent); border-color: #315c55; background: #15302e; }
+.status-update-deferred { color: var(--warning); border-color: #5b4b32; background: #302a20; }
+.status-update-error { color: var(--danger); border-color: #5a343e; background: #342029; }
+.status-update-disabled, .status-update-unsupported { color: var(--muted); }
 
 .toast-container { position: fixed; right: 22px; bottom: 22px; z-index: 20; display: grid; gap: 9px; max-width: min(380px, calc(100vw - 44px)); }
 .toast { padding: 12px 15px; color: #d7e5e9; border: 1px solid #315c55; border-radius: 9px; background: #15302e; box-shadow: 0 10px 35px rgba(0, 0, 0, .35); font-size: 12px; animation: appear .2s ease; }

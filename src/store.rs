@@ -149,6 +149,9 @@ impl Store {
             // Empty means "use the main model for every role".
             data.config.fast_model = fast_model;
         }
+        if let Some(auto_update) = update.auto_update {
+            data.config.auto_update = auto_update;
+        }
         self.save_locked(&data)?;
         Ok(ConfigView::from(&data.config))
     }

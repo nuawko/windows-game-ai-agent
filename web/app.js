@@ -7,6 +7,11 @@
     idle: 'Остановлен', running: 'Работает', awaiting_approval: 'Ждёт подтверждения',
     paused: 'На паузе', finished: 'Завершён', error: 'Ошибка'
   };
+  const updateLabels = {
+    unsupported: 'Недоступно', disabled: 'Выключено', idle: 'Актуально',
+    checking: 'Проверка…', available: 'Доступно', downloading: 'Загрузка…',
+    deferred: 'Отложено', restarting: 'Перезапуск…', error: 'Ошибка'
+  };
   let appState = null;
   let settingsDirty = false;
   let screenLoading = false;
@@ -131,7 +136,21 @@
     $('system-prompt').value = config.system_prompt || '';
     $('auto-approve').checked = Boolean(config.auto_approve);
     $('orchestrator-mode').checked = Boolean(config.orchestrator_mode);
+    $('auto-update').checked = Boolean(config.auto_update);
     $('api-key-status').textContent = config.has_api_key ? '· ключ сохранён' : '· ключ не задан';
+  }
+
+  function renderUpdate(update) {
+    const status = update || {};
+    const state = status.state || 'idle';
+    $('update-state').textContent = updateLabels[state] || state;
+    $('update-state').className = `status-badge status-update-${state}`;
+    $('update-message').textContent = status.message || 'Статус обновления недоступен.';
+    $('update-current').textContent = status.current_version || '—';
+    $('update-latest').textContent = status.latest_version || '—';
+    const busy = ['checking', 'downloading', 'restarting'].includes(state);
+    $('check-update').disabled = !status.supported || busy;
+    $('auto-update').disabled = !status.supported;
   }
 
   function render(data) {
@@ -151,6 +170,7 @@
     renderProposal(run);
     renderMemories(data.memories);
     renderEvents(data.events);
+    renderUpdate(data.update);
     if (!settingsDirty) fillSettings(data.config);
   }
 
@@ -265,6 +285,7 @@
         system_prompt: $('system-prompt').value,
         auto_approve: $('auto-approve').checked,
         orchestrator_mode: $('orchestrator-mode').checked,
+        auto_update: $('auto-update').checked,
         api_key: $('api-key').value
       };
       try {
@@ -292,6 +313,24 @@
       } catch (error) {
         $('settings-status').className = 'form-status error';
         $('settings-status').textContent = error.message;
+      }
+    });
+
+    $('check-update').addEventListener('click', async () => {
+      const button = $('check-update');
+      button.disabled = true;
+      $('update-status').className = 'form-status';
+      $('update-status').textContent = 'Запрашиваем проверку официальных релизов…';
+      try {
+        await api('/api/update/check', { method: 'POST' });
+        await loadState({ silent: true });
+        $('update-status').className = 'form-status success';
+        $('update-status').textContent = 'Проверка запущена; статус появится здесь.';
+      } catch (error) {
+        $('update-status').className = 'form-status error';
+        $('update-status').textContent = error.message;
+      } finally {
+        renderUpdate(appState?.update);
       }
     });
 
