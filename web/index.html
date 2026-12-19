@@ -65,6 +65,7 @@
               <span id="agent-status" class="status-badge status-idle">Остановлен</span>
             </div>
             <p id="agent-message" class="agent-message">Агент остановлен. Задайте цель и запустите сессию.</p>
+            <div id="orchestrator-note" class="orchestrator-note hidden">Орхестратор: Scout/Planner — стартовый контекст · Critic/Actor — непрерывно, один кадр на шаг</div>
             <label class="field-label" for="task-input">Цель сессии</label>
             <textarea id="task-input" class="text-input task-input" rows="3" placeholder="Например: зайди в меню и начни первую игру"></textarea>
             <div class="agent-buttons">
@@ -124,15 +125,17 @@
             <form id="settings-form" class="stack-form">
               <div class="panel-header"><div><h2>Endpoint и модель</h2></div></div>
               <label class="field-label" for="endpoint">Chat completions endpoint</label><input id="endpoint" class="text-input" type="url" placeholder="https://api.openai.com/v1/chat/completions" required>
-              <label class="field-label" for="model">Модель</label><input id="model" class="text-input" placeholder="gpt-4o-mini" required>
+              <label class="field-label" for="model">Модель Planner / Critic</label><input id="model" class="text-input" placeholder="gpt-4o-mini" required>
+              <label class="field-label" for="fast-model">Быстрая модель Actor <span class="muted">необязательно</span></label><input id="fast-model" class="text-input" placeholder="пусто — использовать основную модель">
               <label class="field-label" for="api-key">API key <span id="api-key-status" class="muted"></span></label><input id="api-key" class="text-input" type="password" autocomplete="off" placeholder="Оставьте пустым, чтобы сохранить текущий ключ">
               <label class="field-label" for="system-prompt">Системный промпт</label><textarea id="system-prompt" class="text-input prompt-input" rows="12"></textarea>
+              <label class="toggle-row"><input id="orchestrator-mode" type="checkbox"><span><strong>Real-time orchestrator</strong><small>Scout, Planner, Critic и Actor работают параллельно и непрерывно. Действия ввода по умолчанию ждут вас.</small></span></label>
               <label class="toggle-row"><input id="auto-approve" type="checkbox"><span><strong>Автоподтверждение действий</strong><small>Включайте только для доверенной игры. По умолчанию агент ждёт вас.</small></span></label>
               <div class="form-actions"><button class="button button-primary" type="submit">Сохранить настройки</button><button id="test-ai" class="button button-ghost" type="button">Проверить endpoint</button></div>
               <div id="settings-status" class="form-status"></div>
             </form>
           </section>
-          <aside class="panel info-panel"><div class="section-kicker">HOW IT WORKS</div><h2>Без скрытого управления</h2><ol class="info-list"><li><span>01</span><p>Rust захватывает текущий монитор и отправляет PNG в выбранный вами endpoint.</p></li><li><span>02</span><p>Модель возвращает одно действие в строгом JSON-формате.</p></li><li><span>03</span><p>Backend проверяет координаты и показывает действие вам.</p></li><li><span>04</span><p>Только после подтверждения происходит мышь или клавиатура.</p></li></ol><div class="info-note">Для vision-модели нужен endpoint, принимающий <code>image_url</code> в формате data URL.</div></aside>
+          <aside class="panel info-panel"><div class="section-kicker">HOW IT WORKS</div><h2>Без скрытого управления</h2><ol class="info-list"><li><span>01</span><p>Rust захватывает текущий монитор и отправляет PNG в выбранный вами endpoint.</p></li><li><span>02</span><p>Модель возвращает одно действие в строгом JSON-формате.</p></li><li><span>03</span><p>Backend проверяет координаты и показывает действие вам.</p></li><li><span>04</span><p>Только после подтверждения происходит мышь или клавиатура. Орхестратор использует один кадр и параллельные роли.</p></li></ol><div class="info-note">Для vision-модели нужен endpoint, принимающий <code>image_url</code> в формате data URL.</div></aside>
         </div>
       </section>
     </main>

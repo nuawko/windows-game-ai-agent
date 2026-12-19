@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::OnceLock, time::Duration};
 
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -17,14 +17,30 @@ fn excerpt(text: &str) -> String {
     text.chars().take(600).collect()
 }
 
+fn http_client() -> Result<Client> {
+    static CLIENT: OnceLock<Client> = OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = Client::builder()
+        .pool_max_idle_per_host(8)
+        .timeout(Duration::from_secs(120))
+        .build()
+        .context("не удалось создать HTTP-клиент")?;
+    // Another thread may have initialized the pool first; either client is
+    // valid, and a builder error is never cached.
+    let _ = CLIENT.set(client);
+    Ok(CLIENT
+        .get()
+        .context("HTTP client was not initialized")?
+        .clone())
+}
+
 async fn request(config: &AppConfig, body: Value) -> Result<Value> {
     if config.endpoint.trim().is_empty() {
         bail!("сначала укажите AI endpoint в настройках");
     }
-    let client = Client::builder()
-        .timeout(Duration::from_secs(120))
-        .build()
-        .context("не удалось создать HTTP-клиент")?;
+    let client = http_client()?;
     let mut request = client.post(config.endpoint.as_str()).json(&body);
     if !config.api_key.is_empty() {
         request = request.bearer_auth(config.api_key.as_str());
@@ -104,12 +120,20 @@ pub async fn test_connection(config: &AppConfig) -> Result<String> {
     Ok(excerpt(&content))
 }
 
-pub async fn propose(config: &AppConfig, prompt: String, png: &[u8]) -> Result<AiProposal> {
+async fn vision_request(
+    config: &AppConfig,
+    model: &str,
+    system_prompt: &str,
+    prompt: String,
+    png: &[u8],
+    max_tokens: u32,
+    temperature: f32,
+) -> Result<String> {
     let encoded = BASE64.encode(png);
     let body = json!({
-        "model": config.model.clone(),
+        "model": model,
         "messages": [
-            {"role": "system", "content": config.system_prompt.clone()},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
                 {"type": "text", "text": prompt},
                 {"type": "image_url", "image_url": {
@@ -117,13 +141,83 @@ pub async fn propose(config: &AppConfig, prompt: String, png: &[u8]) -> Result<A
                 }}
             ]}
         ],
-        "temperature": 0.2,
-        "max_tokens": 1200
+        "temperature": temperature,
+        "max_tokens": max_tokens
     });
     let response = request(config, body).await?;
-    let content = extract_content(&response)
-        .context("AI endpoint не вернул text content; нужен OpenAI-compatible chat completions")?;
+    extract_content(&response)
+        .context("AI endpoint не вернул text content; нужен OpenAI-compatible chat completions")
+}
+
+pub async fn propose(config: &AppConfig, prompt: String, png: &[u8]) -> Result<AiProposal> {
+    let content = vision_request(
+        config,
+        &config.model,
+        &config.system_prompt,
+        prompt,
+        png,
+        1200,
+        0.2,
+    )
+    .await?;
     parse_reply(&content)
+}
+
+pub async fn plan(config: &AppConfig, prompt: &str, png: &[u8]) -> Result<AiProposal> {
+    let content = vision_request(
+        config,
+        &config.model,
+        &config.system_prompt,
+        prompt.to_string(),
+        png,
+        350,
+        0.1,
+    )
+    .await?;
+    parse_reply(&content)
+}
+
+pub async fn critic(config: &AppConfig, prompt: String, png: &[u8]) -> Result<AiProposal> {
+    let content = vision_request(
+        config,
+        &config.model,
+        &config.system_prompt,
+        prompt,
+        png,
+        350,
+        0.1,
+    )
+    .await?;
+    parse_reply(&content)
+}
+
+pub async fn act(config: &AppConfig, prompt: String, png: &[u8]) -> Result<AiProposal> {
+    let model = if config.fast_model.trim().is_empty() {
+        config.model.clone()
+    } else {
+        config.fast_model.trim().to_string()
+    };
+    let content =
+        vision_request(config, &model, &config.system_prompt, prompt, png, 400, 0.0).await?;
+    parse_reply(&content)
+}
+
+pub async fn reason(config: &AppConfig, prompt: String) -> Result<String> {
+    let system_prompt = format!(
+        "{}\nДля роли Scout верни только короткий текст без JSON и без действий ввода.",
+        config.system_prompt
+    );
+    let body = json!({
+        "model": config.model.as_str(),
+        "messages": [
+            {"role": "system", "content": system_prompt.as_str()},
+            {"role": "user", "content": prompt}
+        ],
+        "temperature": 0.1,
+        "max_tokens": 300
+    });
+    let response = request(config, body).await?;
+    extract_content(&response).context("AI endpoint не вернул text content для Scout")
 }
 
 fn explanation(value: &Value) -> Option<String> {
@@ -282,7 +376,13 @@ pub fn parse_reply(content: &str) -> Result<AiProposal> {
 }
 
 fn point_in_screen(x: i64, y: i64, screen: &ScreenInfo) -> bool {
-    x >= 0 && y >= 0 && (x as u128) < screen.width as u128 && (y as u128) < screen.height as u128
+    // The model sees the resized/annotated image, so its coordinates must be
+    // validated in that image's coordinate system. The platform backend maps
+    // them back to the original monitor immediately before input.
+    x >= 0
+        && y >= 0
+        && (x as u128) < screen.model_width() as u128
+        && (y as u128) < screen.model_height() as u128
 }
 
 fn valid_button(button: &str) -> bool {
@@ -398,6 +498,10 @@ mod tests {
             y: 0,
             width: 100,
             height: 100,
+            image_width: 100,
+            image_height: 100,
+            monitor_width: 100,
+            monitor_height: 100,
         };
         let action = AgentAction::Click {
             x: 100,
@@ -405,5 +509,31 @@ mod tests {
             button: "left".into(),
         };
         assert!(validate_action(&action, &screen).is_err());
+    }
+
+    #[test]
+    fn validates_coordinates_in_resized_model_frame() {
+        let screen = ScreenInfo {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            image_width: 1280,
+            image_height: 720,
+            monitor_width: 1920,
+            monitor_height: 1080,
+        };
+        let inside = AgentAction::Click {
+            x: 1279,
+            y: 719,
+            button: "left".into(),
+        };
+        assert!(validate_action(&inside, &screen).is_ok());
+        let outside = AgentAction::Click {
+            x: 1280,
+            y: 719,
+            button: "left".into(),
+        };
+        assert!(validate_action(&outside, &screen).is_err());
     }
 }

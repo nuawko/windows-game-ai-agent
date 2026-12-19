@@ -108,7 +108,8 @@
   }
 
   function eventRow(event) {
-    const kind = ['proposal', 'executed', 'rejected', 'error', 'finished', 'memory'].includes(event.kind) ? event.kind : 'info';
+    const kind = event.kind === 'orchestrator_error' ? 'error'
+      : ['proposal', 'executed', 'rejected', 'error', 'finished', 'memory'].includes(event.kind) ? event.kind : 'info';
     return `<div class="event-row"><span class="event-dot ${kind}"></span><div class="event-text">${escapeHtml(event.message)}</div><time class="event-time">${escapeHtml(formatTime(event.timestamp))}</time></div>`;
   }
 
@@ -126,8 +127,10 @@
     if (!config) return;
     $('endpoint').value = config.endpoint || '';
     $('model').value = config.model || '';
+    $('fast-model').value = config.fast_model || '';
     $('system-prompt').value = config.system_prompt || '';
     $('auto-approve').checked = Boolean(config.auto_approve);
+    $('orchestrator-mode').checked = Boolean(config.orchestrator_mode);
     $('api-key-status').textContent = config.has_api_key ? '· ключ сохранён' : '· ключ не задан';
   }
 
@@ -137,6 +140,7 @@
     const status = run.status || 'idle';
     $('platform-label').textContent = data.platform || 'Локальный компьютер';
     $('agent-message').textContent = run.message || 'Агент остановлен.';
+    $('orchestrator-note').classList.toggle('hidden', !data.config?.orchestrator_mode);
     $('agent-status').textContent = statusLabels[status] || status;
     $('agent-status').className = `status-badge status-${status}`;
     if (document.activeElement !== $('task-input')) $('task-input').value = run.task || '';
@@ -209,7 +213,9 @@
     if (!task) return toast('Сначала опишите цель сессии.', 'error');
     try {
       await api('/api/agent/start', { method: 'POST', body: JSON.stringify({ task }) });
-      toast('Агент запущен. Первый шаг появится после анализа экрана.');
+      toast(appState?.config?.orchestrator_mode
+        ? 'Орхестратор запущен. Роли анализируют кадр параллельно.'
+        : 'Агент запущен. Первый шаг появится после анализа экрана.');
       await loadState({ silent: true });
       refreshScreen();
     } catch (error) { toast(error.message, 'error'); }
@@ -255,8 +261,10 @@
       const payload = {
         endpoint: $('endpoint').value,
         model: $('model').value,
+        fast_model: $('fast-model').value,
         system_prompt: $('system-prompt').value,
         auto_approve: $('auto-approve').checked,
+        orchestrator_mode: $('orchestrator-mode').checked,
         api_key: $('api-key').value
       };
       try {

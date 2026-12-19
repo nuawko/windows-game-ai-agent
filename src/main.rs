@@ -1,6 +1,8 @@
 mod agent;
 mod ai;
+mod geometry;
 mod model;
+mod orchestrator;
 mod platform;
 mod state;
 mod store;
