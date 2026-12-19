@@ -7,6 +7,15 @@ use serde_json::{json, Map, Value};
 
 use crate::model::{AgentAction, AppConfig, ScreenInfo};
 
+// These are upper bounds, not a requirement to generate that many tokens.
+// DeepSeek can spend part of the budget on reasoning before the final answer.
+const TEST_CONNECTION_MAX_TOKENS: u32 = 256;
+const SCOUT_MAX_TOKENS: u32 = 2_048;
+const PROPOSE_MAX_TOKENS: u32 = 8_192;
+const PLAN_MAX_TOKENS: u32 = 4_096;
+const CRITIC_MAX_TOKENS: u32 = 4_096;
+const ACT_MAX_TOKENS: u32 = 4_096;
+
 #[derive(Debug, Clone)]
 pub struct AiProposal {
     pub action: AgentAction,
@@ -111,7 +120,7 @@ pub async fn test_connection(config: &AppConfig) -> Result<String> {
             {"role": "system", "content": "You are a connection test. Reply briefly."},
             {"role": "user", "content": "Reply with: endpoint ok"}
         ],
-        "max_tokens": 32,
+        "max_tokens": TEST_CONNECTION_MAX_TOKENS,
         "temperature": 0
     });
     let response = request(config, body).await?;
@@ -156,7 +165,7 @@ pub async fn propose(config: &AppConfig, prompt: String, png: &[u8]) -> Result<A
         &config.system_prompt,
         prompt,
         png,
-        1200,
+        PROPOSE_MAX_TOKENS,
         0.2,
     )
     .await?;
@@ -170,7 +179,7 @@ pub async fn plan(config: &AppConfig, prompt: &str, png: &[u8]) -> Result<AiProp
         &config.system_prompt,
         prompt.to_string(),
         png,
-        350,
+        PLAN_MAX_TOKENS,
         0.1,
     )
     .await?;
@@ -184,7 +193,7 @@ pub async fn critic(config: &AppConfig, prompt: String, png: &[u8]) -> Result<Ai
         &config.system_prompt,
         prompt,
         png,
-        350,
+        CRITIC_MAX_TOKENS,
         0.1,
     )
     .await?;
@@ -197,8 +206,16 @@ pub async fn act(config: &AppConfig, prompt: String, png: &[u8]) -> Result<AiPro
     } else {
         config.fast_model.trim().to_string()
     };
-    let content =
-        vision_request(config, &model, &config.system_prompt, prompt, png, 400, 0.0).await?;
+    let content = vision_request(
+        config,
+        &model,
+        &config.system_prompt,
+        prompt,
+        png,
+        ACT_MAX_TOKENS,
+        0.0,
+    )
+    .await?;
     parse_reply(&content)
 }
 
@@ -214,7 +231,7 @@ pub async fn reason(config: &AppConfig, prompt: String) -> Result<String> {
             {"role": "user", "content": prompt}
         ],
         "temperature": 0.1,
-        "max_tokens": 300
+        "max_tokens": SCOUT_MAX_TOKENS
     });
     let response = request(config, body).await?;
     extract_content(&response).context("AI endpoint не вернул text content для Scout")
