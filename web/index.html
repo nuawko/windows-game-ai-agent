@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1018">
+  <title>NEXUS — Game AI Agent</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><strong>NEXUS</strong><small>GAME AI AGENT</small></div>
+      </div>
+      <nav class="main-nav" aria-label="Основная навигация">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span><span>Обзор</span></button>
+        <button class="nav-item" data-view="memory"><span class="nav-icon">◇</span><span>Память</span></button>
+        <button class="nav-item" data-view="journal"><span class="nav-icon">≡</span><span>Журнал</span></button>
+        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span>Настройки</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="local-card">
+        <div class="local-card-title"><span class="pulse-dot"></span> Локальное пространство</div>
+        <p>Данные и ключ остаются на этом компьютере.</p>
+        <span id="platform-label" class="muted small">Определяем платформу…</span>
+      </div>
+      <div class="sidebar-footer">NEXUS / v0.1</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">PERSONAL COMPUTE / LOCAL SESSION</div>
+          <h1 id="page-title">Обзор</h1>
+        </div>
+        <div class="top-actions">
+          <span id="connection-pill" class="connection-pill"><span class="pulse-dot"></span> Сервер на связи</span>
+          <button id="open-settings" class="button button-ghost" type="button">Настройки <span aria-hidden="true">↗</span></button>
+        </div>
+      </header>
+
+      <section id="view-overview" class="view active">
+        <div class="overview-grid">
+          <section class="panel screen-panel">
+            <div class="panel-header">
+              <div><div class="section-kicker">LIVE FEED / 01</div><h2>Экран компьютера</h2></div>
+              <div class="header-actions">
+                <button id="refresh-screen" class="button button-small button-ghost" type="button">↻ Обновить</button>
+                <label class="check-label"><input id="auto-refresh" type="checkbox"> Авто</label>
+              </div>
+            </div>
+            <div id="screen-stage" class="screen-stage">
+              <img id="screen-image" alt="Текущий снимок экрана">
+              <div id="screen-placeholder" class="screen-placeholder"><span class="placeholder-icon">▣</span><strong>Экран пока не захвачен</strong><span>Нажмите «Обновить», чтобы увидеть текущий кадр</span></div>
+              <div id="screen-coordinate" class="screen-coordinate">x: — &nbsp; y: —</div>
+            </div>
+            <div class="screen-meta"><span id="screen-size">Разрешение: —</span><span id="screen-updated">Обновление: —</span></div>
+          </section>
+
+          <section class="panel agent-panel">
+            <div class="panel-header">
+              <div><div class="section-kicker">AUTONOMOUS SESSION / 02</div><h2>Агент</h2></div>
+              <span id="agent-status" class="status-badge status-idle">Остановлен</span>
+            </div>
+            <p id="agent-message" class="agent-message">Агент остановлен. Задайте цель и запустите сессию.</p>
+            <label class="field-label" for="task-input">Цель сессии</label>
+            <textarea id="task-input" class="text-input task-input" rows="3" placeholder="Например: зайди в меню и начни первую игру"></textarea>
+            <div class="agent-buttons">
+              <button id="start-agent" class="button button-primary" type="button">▶ Запустить</button>
+              <button id="pause-agent" class="button button-ghost" type="button" disabled>Пауза</button>
+              <button id="stop-agent" class="button button-ghost" type="button" disabled>Стоп</button>
+            </div>
+
+            <div id="proposal-card" class="proposal-card hidden">
+              <div class="proposal-topline"><span class="section-kicker">TRUST CHECK / ACTION</span><span id="proposal-type" class="action-chip">click</span></div>
+              <h3 id="proposal-title">Новое действие</h3>
+              <p id="proposal-explanation"></p>
+              <details class="action-details"><summary>Показать JSON действия</summary><pre id="proposal-json"></pre></details>
+              <div class="proposal-actions"><button id="approve-action" class="button button-approve" type="button">✓ Подтвердить</button><button id="reject-action" class="button button-danger-ghost" type="button">Отклонить</button></div>
+            </div>
+            <div id="agent-idle" class="agent-idle"><span class="shield-icon">◇</span><div><strong>Человек принимает решение</strong><p>По умолчанию каждое действие ввода требует вашего подтверждения.</p></div></div>
+          </section>
+        </div>
+
+        <div class="bottom-grid">
+          <section class="panel compact-panel">
+            <div class="panel-header"><div><div class="section-kicker">LONG-TERM CONTEXT</div><h2>Память агента</h2></div><button class="text-button" data-view-target="memory" type="button">Открыть →</button></div>
+            <div id="memory-preview" class="memory-preview"></div>
+          </section>
+          <section class="panel compact-panel">
+            <div class="panel-header"><div><div class="section-kicker">ACTIVITY STREAM</div><h2>Последние события</h2></div><button class="text-button" data-view-target="journal" type="button">Весь журнал →</button></div>
+            <div id="event-preview" class="event-preview"></div>
+          </section>
+        </div>
+        <div class="safety-note"><span>!</span><p><strong>Работайте в играх, на которые у вас есть права.</strong> Приложение не обходит античит и не получает доступ к паролям, токенам или файловой системе.</p></div>
+      </section>
+
+      <section id="view-memory" class="view">
+        <div class="section-heading"><div><div class="section-kicker">MEMORY / CONTEXT</div><h2>Память агента</h2><p>Короткие facts передаются модели вместе со следующими кадрами. Это локальные записи, не база знаний интернета.</p></div></div>
+        <div class="two-column-layout">
+          <section class="panel">
+            <div class="panel-header"><div><h2>Добавить запись</h2></div></div>
+            <form id="memory-form" class="stack-form">
+              <label class="field-label" for="memory-key">Ключ</label><input id="memory-key" class="text-input" maxlength="120" placeholder="например, любимый режим" required>
+              <label class="field-label" for="memory-value">Значение</label><textarea id="memory-value" class="text-input" rows="5" maxlength="4000" placeholder="Что агент должен помнить?" required></textarea>
+              <button class="button button-primary" type="submit">Сохранить в память</button>
+            </form>
+          </section>
+          <section class="panel"><div class="panel-header"><div><h2>Сохранённые facts</h2></div><span id="memory-count" class="muted">0 записей</span></div><div id="memory-list" class="memory-list"></div></section>
+        </div>
+      </section>
+
+      <section id="view-journal" class="view">
+        <div class="section-heading"><div><div class="section-kicker">AUDIT / ACTIVITY</div><h2>Журнал событий</h2><p>Предложения, подтверждения, отклонения и ошибки хранятся локально. Последние 250 событий.</p></div><button id="refresh-journal" class="button button-ghost" type="button">↻ Обновить</button></div>
+        <section class="panel"><div id="event-list" class="event-list"></div></section>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="section-heading"><div><div class="section-kicker">CONNECTION / MODEL</div><h2>Настройки AI</h2><p>Поддерживается OpenAI-compatible Chat Completions API, включая локальные серверы вроде LM Studio.</p></div></div>
+        <div class="two-column-layout settings-layout">
+          <section class="panel">
+            <form id="settings-form" class="stack-form">
+              <div class="panel-header"><div><h2>Endpoint и модель</h2></div></div>
+              <label class="field-label" for="endpoint">Chat completions endpoint</label><input id="endpoint" class="text-input" type="url" placeholder="https://api.openai.com/v1/chat/completions" required>
+              <label class="field-label" for="model">Модель</label><input id="model" class="text-input" placeholder="gpt-4o-mini" required>
+              <label class="field-label" for="api-key">API key <span id="api-key-status" class="muted"></span></label><input id="api-key" class="text-input" type="password" autocomplete="off" placeholder="Оставьте пустым, чтобы сохранить текущий ключ">
+              <label class="field-label" for="system-prompt">Системный промпт</label><textarea id="system-prompt" class="text-input prompt-input" rows="12"></textarea>
+              <label class="toggle-row"><input id="auto-approve" type="checkbox"><span><strong>Автоподтверждение действий</strong><small>Включайте только для доверенной игры. По умолчанию агент ждёт вас.</small></span></label>
+              <div class="form-actions"><button class="button button-primary" type="submit">Сохранить настройки</button><button id="test-ai" class="button button-ghost" type="button">Проверить endpoint</button></div>
+              <div id="settings-status" class="form-status"></div>
+            </form>
+          </section>
+          <aside class="panel info-panel"><div class="section-kicker">HOW IT WORKS</div><h2>Без скрытого управления</h2><ol class="info-list"><li><span>01</span><p>Rust захватывает текущий монитор и отправляет PNG в выбранный вами endpoint.</p></li><li><span>02</span><p>Модель возвращает одно действие в строгом JSON-формате.</p></li><li><span>03</span><p>Backend проверяет координаты и показывает действие вам.</p></li><li><span>04</span><p>Только после подтверждения происходит мышь или клавиатура.</p></li></ol><div class="info-note">Для vision-модели нужен endpoint, принимающий <code>image_url</code> в формате data URL.</div></aside>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
