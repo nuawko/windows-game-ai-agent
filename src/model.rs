@@ -31,6 +31,7 @@ pub struct AppConfig {
     pub auto_approve: bool,
     pub orchestrator_mode: bool,
     pub fast_model: String,
+    pub auto_update: bool,
 }
 
 impl Default for AppConfig {
@@ -43,6 +44,9 @@ impl Default for AppConfig {
             auto_approve: false,
             orchestrator_mode: false,
             fast_model: String::new(),
+            // Release builds may update from the official repository after a
+            // checksum-verified download. Development builds never do so.
+            auto_update: cfg!(all(target_os = "windows", not(debug_assertions))),
         }
     }
 }
@@ -55,6 +59,7 @@ pub struct ConfigView {
     pub auto_approve: bool,
     pub orchestrator_mode: bool,
     pub fast_model: String,
+    pub auto_update: bool,
     pub has_api_key: bool,
 }
 
@@ -67,6 +72,7 @@ impl From<&AppConfig> for ConfigView {
             auto_approve: config.auto_approve,
             orchestrator_mode: config.orchestrator_mode,
             fast_model: config.fast_model.clone(),
+            auto_update: config.auto_update,
             has_api_key: !config.api_key.is_empty(),
         }
     }
@@ -82,6 +88,7 @@ pub struct ConfigUpdate {
     pub auto_approve: Option<bool>,
     pub orchestrator_mode: Option<bool>,
     pub fast_model: Option<String>,
+    pub auto_update: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -352,6 +359,60 @@ impl MemoryEntry {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateState {
+    Unsupported,
+    Disabled,
+    Idle,
+    Checking,
+    Available,
+    Downloading,
+    Deferred,
+    Restarting,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateStatus {
+    pub supported: bool,
+    pub enabled: bool,
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub state: UpdateState,
+    pub message: String,
+    pub checked_at: Option<String>,
+}
+
+impl UpdateStatus {
+    pub fn new(enabled: bool) -> Self {
+        let supported = cfg!(all(target_os = "windows", not(debug_assertions)));
+        let state = if !supported {
+            UpdateState::Unsupported
+        } else if !enabled {
+            UpdateState::Disabled
+        } else {
+            UpdateState::Idle
+        };
+        let message = if !supported {
+            "Автообновление доступно только в release-сборке для Windows.".to_string()
+        } else if !enabled {
+            "Автообновление выключено.".to_string()
+        } else {
+            "Проверка официальных релизов не выполнялась.".to_string()
+        };
+        Self {
+            supported,
+            enabled,
+            current_version: env!("CARGO_PKG_VERSION").to_string(),
+            latest_version: None,
+            state,
+            message,
+            checked_at: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StateResponse {
     pub config: ConfigView,
@@ -359,4 +420,5 @@ pub struct StateResponse {
     pub memories: Vec<MemoryEntry>,
     pub events: Vec<AgentEvent>,
     pub platform: String,
+    pub update: UpdateStatus,
 }

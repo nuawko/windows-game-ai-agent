@@ -1,0 +1,71 @@
+name: Windows release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish immutable Windows release
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install Rust and rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Assign a new version to this commit
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.1.${GITHUB_RUN_NUMBER}+${GITHUB_SHA:0:7}"
+          python - "$VERSION" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path("Cargo.toml")
+          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+          for index, line in enumerate(lines):
+              if line.startswith("version = "):
+                  lines[index] = f'version = "{sys.argv[1]}"\n'
+                  break
+          else:
+              raise SystemExit("package version was not found in Cargo.toml")
+          path.write_text("".join(lines), encoding="utf-8")
+          PY
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Test Windows release build
+        run: cargo test --release --all-targets
+      - name: Compile application and update helper
+        run: cargo build --release --bin windows-game-ai-agent --bin update_helper
+      - name: Create SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd target/release
+          sha256sum windows-game-ai-agent.exe > windows-game-ai-agent.exe.sha256
+          sha256sum update_helper.exe > update_helper.exe.sha256
+      - name: Publish immutable release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          gh release create "$TAG" \
+            target/release/windows-game-ai-agent.exe \
+            target/release/update_helper.exe \
+            target/release/windows-game-ai-agent.exe.sha256 \
+            target/release/update_helper.exe.sha256 \
+            --title "NEXUS ${VERSION}" \
+            --notes "Windows build for commit ${GITHUB_SHA}. This release is immutable; each main commit receives a new version and release."

@@ -88,6 +88,9 @@ pub fn start(state: Arc<AppState>, task: String) -> Result<()> {
         if matches!(run.status, RunStatus::Running | RunStatus::AwaitingApproval) {
             bail!("агент уже запущен; сначала пауза или остановка");
         }
+        if state.update_restart_pending() {
+            bail!("обновление готовится к перезапуску; запустите агента после перезагрузки");
+        }
         run.generation = run.generation.wrapping_add(1);
         let generation = run.generation;
         run.task = task.clone();
@@ -217,6 +220,23 @@ pub async fn approve(state: Arc<AppState>, proposal_id: &str) -> Result<RunState
     }
 }
 
+struct InputBusyGuard<'a> {
+    state: &'a AppState,
+}
+
+impl<'a> InputBusyGuard<'a> {
+    fn new(state: &'a AppState) -> Self {
+        state.set_input_busy(true);
+        Self { state }
+    }
+}
+
+impl Drop for InputBusyGuard<'_> {
+    fn drop(&mut self) {
+        self.state.set_input_busy(false);
+    }
+}
+
 pub(crate) async fn execute_action(
     state: Arc<AppState>,
     action: AgentAction,
@@ -234,6 +254,9 @@ pub(crate) async fn execute_action(
             Ok(format!("Сохранено в памяти: {key}"))
         }
         _ => {
+            // Keep this guard alive for the entire blocking input operation,
+            // including errors and cancellation of the surrounding task.
+            let _input_guard = InputBusyGuard::new(state.as_ref());
             let blocking_action = action.clone();
             let result = tokio::task::spawn_blocking(move || {
                 platform::perform_action(&blocking_action, &screen)
