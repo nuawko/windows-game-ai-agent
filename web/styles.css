@@ -95,6 +95,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .status-error { color: var(--danger); border-color: #5a343e; background: #342029; }
 .status-paused, .status-finished { color: var(--warning); border-color: #5b4b32; background: #302a20; }
 .agent-message { min-height: 42px; margin: -4px 0 17px; color: var(--muted); font-size: 12px; }
+.orchestrator-note { margin: -5px 0 15px; padding: 9px 11px; color: #a9ddd0; border: 1px solid #28544d; border-radius: 7px; background: #112a29; font-size: 10px; line-height: 1.5; }
 .field-label { display: block; margin: 13px 0 6px; color: #b2c0ce; font-size: 11px; font-weight: 600; }
 .text-input { width: 100%; padding: 10px 11px; color: var(--text); border: 1px solid var(--line); border-radius: 8px; outline: none; background: #0e1622; transition: border-color .18s, box-shadow .18s; }
 .text-input::placeholder { color: #526276; }

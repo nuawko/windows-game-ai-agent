@@ -138,6 +138,17 @@ impl Store {
         if let Some(auto_approve) = update.auto_approve {
             data.config.auto_approve = auto_approve;
         }
+        if let Some(orchestrator_mode) = update.orchestrator_mode {
+            data.config.orchestrator_mode = orchestrator_mode;
+        }
+        if let Some(fast_model) = update.fast_model {
+            let fast_model = fast_model.trim().to_string();
+            if fast_model.len() > 200 {
+                bail!("fast model не длиннее 200 символов");
+            }
+            // Empty means "use the main model for every role".
+            data.config.fast_model = fast_model;
+        }
         self.save_locked(&data)?;
         Ok(ConfigView::from(&data.config))
     }
